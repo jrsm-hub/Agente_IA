@@ -45,7 +45,7 @@ A comunicação entre a camada de apresentação (`app.py`) e os serviços de in
 
 ## 4.3 Módulo Dialógico Socrático para Afunilamento Temático
 
-O afunilamento temático baseia-se no método de questionamento socrático (PAUL; ELDER, 2006), no qual o orientador não fornece respostas prontas ou direcionamentos impositivos, mas formula indagações dialéticas que conduzem o interlocutor à reflexão crítica sobre as fronteiras, viabilidade e pressupostos de sua própria investigação.
+O afunilamento temático baseia-se no método de questionamento socrático (PAUL; ELDER, 2006), no qual o orientador não fornece respostas prontas ou direcionamentos impositivos, mas formula indagações dialéticas que conduzem o interlocutor à reflexão crítica sobre as fronteiras, viabilidade e pressupostos de sua própria investigação. Por operar sobre o conhecimento paramétrico do modelo de linguagem nessa etapa inicial, o orquestrador socrático também se mostra aplicável a temas de outros cursos além da área de Computação.
 
 ### 4.3.1 O Desacoplamento entre Diálogo Socrático e Recuperação Vetorial
 
@@ -57,7 +57,7 @@ Dessa forma, optou-se por restringir o motor do questionário socrático à enge
 
 ### 4.3.2 Parametrização e Engenharia de Prompts Socráticos
 
-O comportamento do orquestrador dialógico é regido por diretivas formais consolidadas no modelo de prompt executado pela função `stream_gerar_proxima_pergunta`. A instrução define que o agente atue na persona de um orientador experiente, exigindo sobriedade acadêmica, clareza didática e a apresentação estruturada de exatamente quatro rumos metodológicos possíveis.
+O comportamento do orquestrador dialógico é regido por diretivas formais consolidadas no modelo de prompt executado pela função `gerar_proxima_pergunta_dinamica`. A instrução define que o agente atue na persona de um orientador experiente, exigindo sobriedade acadêmica, clareza didática e a apresentação estruturada de exatamente quatro rumos metodológicos possíveis.
 
 A calibragem do prompt foi refinada a partir dos feedbacks colhidos nas sessões com discentes do Centro de Informática. Suprimiram-se termos excessivamente rebuscados em favor de uma linguagem didática, direta e encorajadora, preservando o rigor investigativo sem impor barreiras de compreensão vocabular. Cada intervenção do sistema encerra-se com uma pergunta instigante seguida de quatro opções numeradas, as quais são interpretadas pela interface gráfica e exibidas como botões de seleção rápida. O aluno mantém autonomia irrestrita para optar por um dos caminhos oferecidos ou inserir uma consideração dissertativa própria através do campo de texto.
 
@@ -89,7 +89,7 @@ O subsistema de RAG atua sob dois delineamentos operacionais com objetivos epist
 
 No **Diálogo Metodológico Pós-Estratégia** (`stream_dialogo_academico`), o RAG opera com busca por similaridade de cosseno ($k=3$), enriquecendo o contexto do modelo para esclarecer dúvidas procedimentais surgidas após a emissão do plano de pesquisa, como a escolha de métricas em aprendizado de máquina ou cuidados na coleta de amostras.
 
-No modo de **Consultoria Metodológica Estrita e Auditoria Textual** (`stream_resposta_rag_estrito`), o agente opera sob temperatura zero ($T=0,0$) e parâmetro de recuperação ampliado ($k=4$). O prompt impõe diretrizes estritas de fidelidade documental: o parecer deve apoiar-se exclusivamente nos trechos recuperados. Caso a base documental não contenha subsídios suficientes para responder à indagação do pesquisador, o modelo é instruído a declarar explicitamente a insuficiência de dados em vez de inferir suposições. Ao final da resposta, o sistema anexa automaticamente a relação formal das obras e autores consultados.
+No modo de **Consultoria Metodológica Estrita e Auditoria Textual** (`stream_resposta_rag_estrito`), o agente opera sob temperatura zero ($T=0,0$) e parâmetro de recuperação ampliado ($k=5$ para consultas diretas e $k=8$ para auditorias de documentos submetidos, com suporte a textos de até 80.000 caracteres e parecer estruturado em cinco seções). O prompt impõe diretrizes estritas de fidelidade documental: o parecer deve apoiar-se exclusivamente nos trechos recuperados. Caso a base documental não contenha subsídios suficientes para responder à indagação do pesquisador, o modelo é instruído a declarar explicitamente a insuficiência de dados em vez de inferir suposições. Ao final da resposta, o sistema anexa automaticamente a relação formal das obras e autores consultados.
 
 ## 4.5 Síntese Automatizada e Compilação Tipográfica em PDF
 
@@ -100,9 +100,9 @@ Ao término dos turnos socráticos de ideação, o histórico consolidado é sub
 Para assegurar completude científica, o documento sintetizado organiza-se em quatro seções formais:
 1. **Diagnóstico do Perfil e Delimitação Temática:** contextualiza a grande área e o nicho tecnológico selecionado, sintetizando a lacuna investigativa e formalizando a **Pergunta Norteadora** em formato interrogativo direto;
 2. **Caminhos Metodológicos Propostos:** apresenta de forma comparativa duas abordagens de execução:
-   - *Caminho A (Abordagem Principal):* detalha a técnica investigativa primária, especificando hipóteses, bases de dados pretendidas (incentivando repositórios abertos caso haja barreiras de acesso) e protocolos de teste;
-   - *Caminho B (Abordagem Alternativa):* introduz uma alternativa metodológica ou escopo concorrente, assegurando que o pesquisador disponha de contingência técnica caso enfrente inviabilidade operacional no plano principal;
-3. **Recomendações e Próximos Passos:** instrui o estudante sobre termos-chave para revisões bibliográficas e tópicos prioritários para alinhamento com seu professor orientador humano;
+   - *Caminho A (Abordagem Principal):* detalha a técnica investigativa primária, especificando objetivos, hipótese norteadora e baseline comparativo, delineamento metodológico e dados (separando o protocolo experimental de tarefas operacionais e revisão bibliográfica, incentivando repositórios abertos caso haja barreiras de acesso) e planos de contingência;
+   - *Caminho B (Abordagem Alternativa):* introduz uma alternativa metodológica ou escopo concorrente, com hipótese, baseline comparativo e protocolo próprios, assegurando que o pesquisador disponha de contingência técnica caso enfrente inviabilidade operacional no plano principal;
+3. **Encaminhamentos Iniciais e Alinhamento com a Orientação:** instrui o estudante sobre termos-chave para o levantamento bibliográfico no cronograma, preparação inicial de dados/ambiente e tópicos prioritários para validação com seu professor orientador humano;
 4. **Cronograma Estimado de Execução por Etapas:** distribui as metas do trabalho em quatro fases universais e neutras (Etapa 1: Fundamentação Teórica; Etapa 2: Coleta de Dados e Ambiente; Etapa 3: Execução Metodológica e Avaliação; Etapa 4: Análise de Resultados e Redação Final).
 
 ### 4.5.2 Motor de Diagramação Tipográfica em PDF
@@ -121,11 +121,11 @@ A cada turno dialógico, o sistema persiste os metadados de identificação do d
 
 A operação contínua do artefato em ambiente computacional compartilhado demandou a incorporação de rotinas de resiliência e controle de falhas. Em `config.py` e `services/ai_service.py`, implementou-se o mapeamento proativo de modelos da família Gemini, assegurando que requisições endereçadas a versões descontinuadas sejam convertidas automaticamente para instâncias ativas (`gemini-3.5-flash-lite`).
 
-Adicionalmente, o sistema incorpora tratamento de erros de exaustão de cota por limite de requisições por minuto (HTTP 429) e quedas temporárias de rede. Por meio de interceptadores com tentativas escalonadas, o artefato reexecuta chamadas interrompidas de forma transparente para o usuário final. No âmbito da segurança de credenciais, o software adota carregamento dinâmico e agnóstico, lendo variáveis locais de ambiente (`.env`) durante o desenvolvimento e segredos criptografados (`st.secrets`) quando implantado em nuvem.
+Adicionalmente, o sistema incorpora tratamento de erros de exaustão de cota (HTTP 429) e picos de indisponibilidade nos servidores (HTTP 503), utilizando espera progressiva (três tentativas escalonadas), alternância automática para o modelo `gemini-3.8-flash` em caso de sobrecarga persistente, compilação em PDF com cache (`@st.cache_data`) e persistência atômica no Firestore após confirmação da resposta. No âmbito da segurança de credenciais, o software adota carregamento dinâmico e agnóstico, lendo variáveis locais de ambiente (`.env`) durante o desenvolvimento e segredos criptografados (`st.secrets`) quando implantado em nuvem.
 
 ## 4.8 Síntese do Capítulo
 
-Neste capítulo, foram apresentados a fundamentação arquitetural, o desenho dos módulos e os algoritmos de implementação que compõem o Orientador Acadêmico Inteligente. A união entre a mediação reflexiva socrática e a ancoragem estrita em 21 manuais de referência em metodologia científica viabiliza um artefato robusto, responsivo e adaptado às necessidades pedagógicas de discentes de cursos de Computação. Os procedimentos empíricos e a avaliação dos dados resultantes do uso prático desta ferramenta são objeto de análise e discussão detalhada no capítulo seguinte.
+Neste capítulo, foram apresentados a fundamentação arquitetural, o desenho dos módulos e os algoritmos de implementação que compõem o Orientador Acadêmico Inteligente. A união entre a mediação reflexiva socrática e a ancoragem estrita em 21 manuais de referência em metodologia científica viabiliza um artefato robusto, responsivo e adaptado às necessidades pedagógicas de discentes de cursos de Computação e extensível, em seu módulo de formulação estratégica, a estudantes de outras áreas do conhecimento. Os procedimentos empíricos e a avaliação dos dados resultantes do uso prático desta ferramenta são objeto de análise e discussão detalhada no capítulo seguinte.
 
 ## Referências Bibliográficas Citadas neste Capítulo
 
