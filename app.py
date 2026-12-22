@@ -302,25 +302,24 @@ with st.sidebar:
                     renomear_conversa(db, st.session_state.conversa_id, f"{prefixo} {novo_nome.strip()}")
                     st.rerun()
 
-# --- TELA DE SELEÇÃO DE MODO (QUANDO NÃO HÁ CONVERSA SELECIONADA) ---
+# --- TELA INICIAL (FLUXO ÚNICO EM 3 ETAPAS — MODO DE CONSULTORIA EXTERNA OCULTADO) ---
 if st.session_state.fase in ["INICIO", "SELECAO_MODO"] and not st.session_state.get("conversa_id"):
-    st.markdown("## Orientador Acadêmico")
-    st.markdown("Selecione o módulo de trabalho:")
-    st.write("")
-    
-    col_modo1, col_modo2 = st.columns(2)
-    
-    with col_modo1:
+    col_l, col_mid, col_r = st.columns([1, 3, 1])
+    with col_mid:
+        st.markdown("## Orientador Acadêmico")
+        st.markdown(
+            "Ambiente de apoio à delimitação temática e estruturação metodológica de pesquisas, "
+            "organizado em três etapas sequenciais:"
+        )
+        st.write("")
         st.markdown(
             """
-            ### 1. Estratégia de Pesquisa (Ideação e Afunilamento)
-            Condução dialógica e estruturação de projetos:
-            - **Definição e delimitação** do tema de pesquisa com fundamentação metodológica.
-            - **Formulação socrática** de perguntas, objetivos e hipóteses passo a passo.
-            - **Aprofundamento guiado** com alternativas e direções metodológicas.
-            - **Consolidação em Documento Estratégico** formal para exportação em PDF.
+            1. **Entrevista Socrática (`COLETA`):** perguntas graduais com 4 alternativas clicáveis ou resposta livre para afunilar seu tema sem sobrecarga cognitiva.
+            2. **Documento Estratégico em PDF (`GERACAO`):** consolidação formal da pergunta norteadora, dois caminhos comparativos (com hipótese e *baseline*), riscos e cronograma em etapas.
+            3. **Diálogo Metodológico Pós-Estratégia (`DIALOGO_ABERTO`):** chat opcional apoiado em RAG sobre 21 obras de metodologia científica para esclarecer dúvidas sobre o plano gerado.
             """
         )
+        st.write("")
         if st.button("Iniciar Formulação Estratégica", key="btn_modo_estrategia", use_container_width=True):
             inicializar_sessao()
             mensagem_inicial = (
@@ -335,37 +334,11 @@ if st.session_state.fase in ["INICIO", "SELECAO_MODO"] and not st.session_state.
             st.session_state.historico_mensagens = [{"role": "assistant", "content": mensagem_inicial}]
             st.rerun()
 
-    with col_modo2:
-        st.markdown(
-            """
-            ### 2. Consultoria Metodológica & Auditoria Textual (RAG)
-            Consulta rigorosa à literatura científica e avaliação de rascunhos:
-            - **Respostas ancoradas estritamente** em manuais de referência em pesquisa científica.
-            - **Mitigação de alucinações:** Esclarecimento de normas, métodos, amostragem e procedimentos.
-            - **Leitor de Documentos:** Submissão de rascunhos (PDF/TXT) para parecer metodológico fundamentado.
-            - **Citação formal** das obras e autores consultados na base.
-            """
-        )
-        if st.button("Acessar Consultoria Metodológica", key="btn_modo_rag", use_container_width=True):
-            inicializar_sessao()
-            mensagem_inicial = (
-                "Ambiente de Consultoria Metodológica ativo. Estou fundamentado estritamente na literatura de referência "
-                "em metodologia científica para esclarecer dúvidas sobre delineamento de pesquisa, normas acadêmicas e procedimentos técnicos. "
-                "Você também pode submeter um documento (PDF ou TXT) para auditoria metodológica.\n\n"
-                "Qual é a sua consulta ou necessidade metodológica?"
-            )
-            conversa_id = criar_conversa(db, st.session_state.user_id, mensagem_inicial, tipo="rag_estrito")
-            st.session_state.conversa_id = conversa_id
-            st.session_state.tipo_conversa = "rag_estrito"
-            st.session_state.fase = "RAG_ESTRITO"
-            st.session_state.historico_mensagens = [{"role": "assistant", "content": mensagem_inicial}]
-            st.rerun()
-
     st.stop()
 
 
 # ==============================================================================
-# MODO 1: ESTRATEGISTA DE PESQUISA (COLETA, GERAÇÃO E DIÁLOGO)
+# FLUXO PRINCIPAL: ESTRATEGISTA DE PESQUISA (COLETA, GERAÇÃO E DIÁLOGO COM RAG)
 # ==============================================================================
 if st.session_state.tipo_conversa == "estrategia":
     st.title("Estratégia de Pesquisa Acadêmica")
@@ -568,7 +541,7 @@ if st.session_state.tipo_conversa == "estrategia":
 
 
 # ==============================================================================
-# MODO 2: CONSULTOR METODOLÓGICO & AUDITORIA TEXTUAL (RAG ESTRITO & DOCUMENTOS)
+# COMPATIBILIDADE LEGADA (CONVERSAS ANTIGAS DO TIPO rag_estrito NO FIRESTORE)
 # ==============================================================================
 elif st.session_state.tipo_conversa == "rag_estrito":
     st.title("Consultor Metodológico & Auditoria Textual")

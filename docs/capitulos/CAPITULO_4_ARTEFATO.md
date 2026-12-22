@@ -1,166 +1,113 @@
-# 4 O ARTEFATO: ARQUITETURA E IMPLEMENTAÇÃO DO AGENTE INTELIGENTE
+# 4 O ARTEFATO: ARQUITETURA E IMPLEMENTAÇÃO DO AGENTE
 
-Neste capítulo, detalha-se a concepção arquitetural, as decisões de projeto e a implementação computacional do artefato desenvolvido nesta pesquisa. A estruturação deste trabalho apoia-se nos preceitos metodológicos da *Design Science Research* (DSR), especificamente na etapa de projeto e desenvolvimento do artefato (HEVNER et al., 2004; VAISHNAVI; KUECHLER, 2015). O artefato computacional produzido consiste em um sistema de mediação pedagógica inteligente voltado à ideação e delimitação metodológica de projetos científicos de graduação em cursos de Computação, fundamentado na integração entre modelos de linguagem de grande escala (*Large Language Models* - LLMs), um orquestrador dialógico de viés socrático e um módulo de Geração Aumentada por Recuperação (*Retrieval-Augmented Generation* - RAG) ancorado na literatura de referência em metodologia científica.
+Este capítulo descreve a engenharia do agente conversacional unificado desenvolvido neste trabalho — organizado em três etapas sequenciais: **Entrevista Socrática (`COLETA`)**, **Síntese do Documento Estratégico (`GERACAO`)** e **Diálogo Metodológico Pós-Estratégia (`DIALOGO_ABERTO`)** — detalhando requisitos, arquitetura em camadas, base vetorial RAG, compilação em PDF, persistência em nuvem e resiliência operacional.
 
-## 4.1 Visão Geral e Requisitos do Artefato
+*(Nota: durante o desenvolvimento explorou-se um modo auxiliar separado de auditoria de arquivos externos, porém nenhum dos `14` participantes válidos o utilizou na coleta; por isso, esse recurso foi ocultado da interface principal em `app.py` e direcionado como trabalho futuro na Seção 6.4.)*
 
-A transição entre o aprendizado técnico-operacional e a formulação de uma investigação científica rigorosa constitui um dos principais gargalos enfrentados por estudantes de graduação (WAZLAWICK, 2014). Frequentemente, discentes iniciantes confundem a mera construção de um produto de software com a investigação de um problema científico falseável e testável. Para mitigar esse obstáculo cognitivo, o artefato foi projetado para atuar como um mediador reflexivo, guiando o pesquisador através de turnos estruturados de tomada de decisão.
+## 4.1 Requisitos do Artefato
 
-Seguindo as diretrizes clássicas de Engenharia de Software propostas por Sommerville (2019) e Pressman e Maxim (2016), o levantamento das necessidades do sistema foi sintetizado em requisitos funcionais e não funcionais.
+A concepção do sistema orientou-se por **seis requisitos funcionais (RFs)** e **quatro requisitos não funcionais (RNFs)**:
 
-No tocante aos requisitos funcionais, o sistema deve:
-1. Conduzir entrevistas socráticas adaptativas em turnos graduais, identificando a área de interesse do estudante e afunilando o escopo a partir de perguntas reflexivas;
-2. Oferecer, a cada iteração dialógica, quatro alternativas metodológicas fundamentadas, permitindo concomitantemente a inserção de respostas dissertativas livres pelo usuário;
-3. Compilar dinamicamente o histórico de decisões do estudante em um Documento Estratégico formal, contendo contextualização temática, pergunta norteadora investigativa, duas abordagens metodológicas comparativas (Caminho A e Caminho B), análise de riscos com planos de contingência e um cronograma estimado de execução por etapas;
-4. Exportar o documento gerado em formato PDF com diagramação e normas de apresentação acadêmica;
-5. Disponibilizar um ambiente de diálogo aberto pós-estratégia, amparado por busca vetorial semântica em literatura metodológica, para sanar dúvidas sobre execução prática e delineamento experimental;
-6. Oferecer um modo especializado de consultoria metodológica estrita com temperatura zero, capaz de auditar rascunhos textuais e emitir pareceres conceituais com citação explícita dos manuais consultados;
-7. Persistir com segurança na nuvem as sessões, mensagens, documentos produzidos e avaliações de utilidade dos participantes.
+* **RF1 — Identificação sem senha e histórico:** permitir acesso rápido via e-mail institucional ou matrícula e listar sessões anteriores salvas em nuvem;
+* **RF2 — Entrevista socrática guiada (`COLETA`):** conduzir perguntas graduais oferecendo quatro alternativas clicáveis mais campo opcional de resposta livre;
+* **RF3 — Síntese estruturada (`GERACAO`):** consolidar o histórico dialógico em Documento Estratégico contendo diagnóstico, pergunta norteadora, dois caminhos comparativos (com hipótese e *baseline*), riscos e cronograma em etapas;
+* **RF4 — Exportação tipográfica em PDF:** compilar o documento em relatório formatado com margem de segurança e correção de quebras indevidas;
+* **RF5 — Diálogo metodológico pós-estratégia (`DIALOGO_ABERTO`):** oferecer *chat* contextualizado após o PDF, apoiado por recuperação vetorial (RAG) em `21` obras de metodologia científica;
+* **RF6 — Persistência e rastreabilidade:** registrar sessões, turnos, escolhas, documentos gerados e *feedbacks* opcionais no Google Cloud Firestore.
 
-Quanto aos requisitos não funcionais, estabeleceu-se que o artefato deve:
-1. Apresentar baixa latência de resposta, com início de exibição em *streaming* textual inferior a dois segundos para preservar o engajamento cognitivo do usuário;
-2. Garantir isolamento conceitual na fase de ideação, evitando que buscas vetoriais prematuras injetem ruído terminológico genérico em domínios específicos da área de Computação;
-3. Assegurar conformidade conceitual e mitigação de alucinações (JI et al., 2023) nas respostas metodológicas formais, restringindo afirmações aos fragmentos recuperados da literatura;
-4. Ser disponibilizado sob arquitetura web aberta e responsiva, operando sem exigir poder de processamento local ou hardware especializado dos estudantes.
+Quanto aos atributos de qualidade: **RNF1 (fluidez)** visa respostas rápidas na coleta socrática (sem sobrecarga vetorial); **RNF2 (usabilidade)** reduz o esforço de digitação por meio de botões com texto completo sem truncamento; **RNF3 (resiliência)** mitiga instabilidades de APIs externas (`HTTP 429/503`) com retentativas e modelo alternativo; e **RNF4 (segurança e credenciais)** mantém segredos isolados em `.env`/`st.secrets`, trafega via HTTPS e não armazena senhas de usuários.
 
-## 4.2 Arquitetura Geral da Solução
+## 4.2 Arquitetura Geral em Camadas
 
-Para assegurar manutenibilidade, extensibilidade e desacoplamento de responsabilidades, o sistema foi estruturado segundo o padrão de Arquitetura em Camadas (*Layered Architecture*) (BASS; CLEMENTS; KAZMAN, 2012). A organização divide-se em três macrocamadas lógicas: Camada de Apresentação e Interação, Camada de Cognição e Serviços de Inteligência Artificial, e Camada de Persistência e Recuperação de Dados.
+O sistema adota arquitetura em três camadas desacopladas em Python, ilustrada na Figura 4.1 e sintetizada no Quadro 4.1.
 
-O Quadro 4.1 sintetiza a organização dos módulos, suas responsabilidades sistêmicas e as tecnologias adotadas em cada estrato.
+**Figura 4.1 – Arquitetura em Camadas do Agente Conversacional Unificado**
 
-**Quadro 4.1 – Especificação dos Módulos e Tecnologias da Arquitetura em Camadas**
-
-| Camada Arquitetural | Módulo / Arquivo | Responsabilidade Principal | Tecnologias Utilizadas |
-| :--- | :--- | :--- | :--- |
-| **Apresentação e Interação** | `app.py` | Renderização da interface web, autenticação institucional por matrícula/e-mail, controle de turnos dialógicos, botões dinâmicos de resposta e visualização de histórico. | Python, Streamlit Framework, Streamlit State Management. |
-| **Cognição e Orquestração** | `services/ai_service.py` | Engenharia de prompts socráticos, orquestração de streaming, síntese do documento estratégico, diálogo aberto e consultoria anti-alucinação. | LangChain Core, Google Generative AI SDK, PromptTemplates. |
-| **Recuperação Vetorial (RAG)** | `services/rag_service.py` | Indexação densa, cálculo de similaridade de cosseno ($k$-NN) e recuperação de fragmentos conceituais dos manuais de metodologia. | ChromaDB, Gemini Embeddings (`gemini-embedding-001`). |
-| **Diagramação e Tipografia** | `services/pdf_service.py` | Normalização tipográfica Latin-1, conversão de Markdown e LaTeX, controle de margens e compilação do relatório final em PDF. | FPDF2, RegEx, PyMuPDF. |
-| **Persistência de Dados** | `services/firebase_service.py` | Armazenamento de metadados, controle multi-inquilino de sessões, persistência integral dos diálogos e coleta de telemetria empírica. | Google Cloud Firestore, Firebase Admin SDK. |
+![Arquitetura em Camadas do Agente Conversacional Unificado](../figuras/fig4_1_arquitetura_camadas.png)
 
 Fonte: Elaborado pelo autor (2026).
 
-A comunicação entre a camada de apresentação (`app.py`) e os serviços de inteligência é estritamente unidirecional. A interface solicita a geração de turnos dialógicos ou pareceres repassando apenas o histórico conversacional acumulado, enquanto a camada de cognição devolve geradores em fluxo contínuo (*generators* em Python). Esse desacoplamento permite que substituições no modelo de linguagem subjacente ocorram sem a necessidade de alterações no leiaute de usuário.
+**Quadro 4.1 – Especificação dos Módulos e Tecnologias da Arquitetura**
 
-## 4.3 Módulo Dialógico Socrático para Afunilamento Temático
+| Camada | Módulo / Arquivo | Responsabilidade Principal | Tecnologias |
+| :--- | :--- | :--- | :--- |
+| **Apresentação** | `app.py` | Interface web unificada nas fases `COLETA`, `GERACAO` e `DIALOGO_ABERTO`, botões dinâmicos e histórico lateral. | Python, Streamlit |
+| **Cognição e RAG** | `services/ai_service.py` | Orquestrador socrático (`T = 0,8`, sem RAG), geração do Documento Estratégico, diálogo pós-estratégia (`RAG`, `k = 3`), *retry* e *fallback*. | LangChain, `gemini-3.5-flash-lite` (principal), `gemini-3.8-flash` (*fallback*) |
+| **Base Vetorial** | `services/rag_service.py` e `pipeline/` | Ingestão dos `21` manuais, fragmentação semântica, geração de *embeddings* e busca local por similaridade de cosseno. | PyMuPDF (ingestão), `RecursiveCharacterTextSplitter`, `models/gemini-embedding-001`, ChromaDB |
+| **Diagramação PDF** | `services/pdf_service.py` | Sanitização Latin-1/LaTeX, prevenção de quebras de palavras e compilação tipográfica com *cache* (`@st.cache_data`). | FPDF2, RegEx |
+| **Persistência** | `services/firebase_service.py` | Persistência atômica de sessões (`conversas`), turnos (`mensagens`), documentos gerados e avaliações rápidas (`feedbacks`). | Google Cloud Firestore |
 
-O afunilamento temático baseia-se no método de questionamento socrático (PAUL; ELDER, 2006), no qual o orientador não fornece respostas prontas ou direcionamentos impositivos, mas formula indagações dialéticas que conduzem o interlocutor à reflexão crítica sobre as fronteiras, viabilidade e pressupostos de sua própria investigação. Por operar sobre o conhecimento paramétrico do modelo de linguagem nessa etapa inicial, o orquestrador socrático também se mostra aplicável a temas de outros cursos além da área de Computação.
+Fonte: Elaborado pelo autor (2026).
 
-### 4.3.1 O Desacoplamento entre Diálogo Socrático e Recuperação Vetorial
+## 4.3 Etapa 1: Entrevista Socrática Desacoplada (`COLETA`)
 
-Uma premissa de engenharia relevante adotada nesta pesquisa reside no desacoplamento entre a busca vetorial (RAG) e os turnos iniciais da entrevista socrática. Em experimentos preliminares com arquiteturas integradas, observou-se que submeter as respostas do discente a uma busca por similaridade em manuais metodológicos a cada turno introduzia duas fragilidades críticas:
+### 4.3.1 Por que Desacoplar a Coleta do RAG
 
-Em primeiro lugar, a sobrecarga de processamento computacional aumentava o tempo de resposta em cerca de 3,5 a 4,8 segundos por turno, prejudicando a fluidez dialógica essencial à manutenção da concentração do aluno. Em segundo lugar, como os fragmentos dos livros de metodologia abordam primordialmente normas genéricas de pesquisa científica (amostragem, hipóteses formais, métodos bibliográficos), sua injeção no contexto de áreas específicas da Computação — como compiladores, processamento de sinais ou visão computacional — gerava ruído conceitual, diluindo o vocabulário técnico de ponta necessário à proposição de tópicos contemporâneos de investigação.
+Nos testes do Ciclo 1 da DSR (Quadro 3.1), acionar buscas vetoriais em cada turno inicial de ideação elevava o tempo até o primeiro *token* (TTFT) para `3,5 s a 4,8 s` e introduzia trechos de manuais antes mesmo de o estudante definir sua área de interesse (SHI et al., 2023). Ao desacoplar a fase `COLETA` do ChromaDB, o fluxo socrático opera com TTFT exploratório em torno de `1,2 s` em ambiente de desenvolvimento e mantém a conversa focada no afunilamento do tema.
 
-Dessa forma, optou-se por restringir o motor do questionário socrático à engenharia de prompts sobre o conhecimento paramétrico do modelo `gemini-3.5-flash-lite`, preservando a agilidade do diálogo (latência média de 1,2 segundo) e resguardando a busca vetorial para as etapas subsequentes de fundamentação procedimental e auditoria formal.
+### 4.3.2 Engenharia de *Prompts*, Botões e Critério de Parada
 
-### 4.3.2 Parametrização e Engenharia de Prompts Socráticos
+A entrevista (`stream_gerar_proxima_pergunta`) opera com `gemini-3.5-flash-lite` sob temperatura `T = 0,8` para favorecer diversidade temática e didática. A cada rodada, o *prompt* instrui o agente a formular **uma única pergunta socrática progressiva** seguida por quatro alternativas estruturadas (`1–4`), convertidas pela interface em botões clicáveis (Figura 4.2), mantendo aberto o campo dissertativo para quem preferir redigir livremente.
 
-O comportamento do orquestrador dialógico é regido por diretivas formais consolidadas no modelo de prompt executado pela função `gerar_proxima_pergunta_dinamica`. A instrução define que o agente atue na persona de um orientador experiente, exigindo sobriedade acadêmica, clareza didática e a apresentação estruturada de exatamente quatro rumos metodológicos possíveis.
+O encerramento da entrevista ocorre de forma **manual**, por meio de botão explícito para gerar o Documento Estratégico assim que o estudante julgar que seu tema está suficientemente delimitado — decisão que preserva a autonomia do usuário, embora tenha permitido sessões muito longas quando faltou indicador visual de progresso (Seção 5.5).
 
-A calibragem do prompt foi refinada a partir dos feedbacks colhidos nas sessões com discentes do Centro de Informática. Suprimiram-se termos excessivamente rebuscados em favor de uma linguagem didática, direta e encorajadora, preservando o rigor investigativo sem impor barreiras de compreensão vocabular. Cada intervenção do sistema encerra-se com uma pergunta instigante seguida de quatro opções numeradas, as quais são interpretadas pela interface gráfica e exibidas como botões de seleção rápida. O aluno mantém autonomia irrestrita para optar por um dos caminhos oferecidos ou inserir uma consideração dissertativa própria através do campo de texto.
+**Figura 4.2 – Interface da Entrevista Socrática Guiada (Fase `COLETA`)**
 
-## 4.4 Módulo de Geração Aumentada por Recuperação (RAG)
+![Interface da Entrevista Socrática Guiada na Fase COLETA](../../Pictures/tcc/agente%201.png)
 
-Embora o conhecimento paramétrico dos LLMs seja vasto, tais modelos são suscetíveis a alucinações conceituais, imprecisões citacionais e anacronismos bibliográficos quando requisitados a emitir pareceres científicos rigorosos (LEWIS et al., 2020; ZHANG et al., 2023). Para assegurar ancoragem teórica inequívoca, implementou-se um subsistema de RAG fundamentado na literatura de metodologia científica.
+Fonte: Elaborado pelo autor — captura real da aplicação (2026).
 
-### 4.4.1 Curadoria da Base de Literatura Metodológica de Referência
+## 4.4 Etapa 2: Documento Estratégico e Motor PDF (`GERACAO`)
 
-A base de conhecimento foi construída a partir da seleção criteriosa de 21 obras especializadas, abrangendo manuais consolidados de metodologia científica e diretrizes focadas especificamente na pesquisa em computação e ciências exatas. Destacam-se as seguintes obras de referência:
+Ao acionar a consolidação, o histórico completo é enviado à rotina `stream_gerar_documento_estrategico` — que compartilha a mesma temperatura `T = 0,8` (`LLM_TEMPERATURE`) definida em `config.py` com as demais etapas — produzindo um plano em Markdown dividido em quatro seções padronizadas:
 
-1. **Metodologia de Pesquisa em Computação:** obras de Raul Sidnei Wazlawick (2014) (*Metodologia de Pesquisa para Ciência da Computação*) e o manual internacional de Mikael Berndtsson e colaboradores (2008) (*Thesis Projects: A Guide for Students in Computer Science and Information Systems*);
-2. **Fundamentos e Métodos de Pesquisa:** manuais consolidados de Eva Maria Lakatos e Marina de Andrade Marconi (2017) (*Fundamentos de Metodologia Científica*), Cleber Prodanov e Ernani Freitas (2013) (*Metodologia do Trabalho Científico*), Antonio Carlos Gil (2017) (*Como Elaborar Projetos de Pesquisa*) e Edna Lúcia da Silva e Estera Muszkat Menezes (2005) (*Metodologia da Pesquisa e Elaboração de Dissertação*);
-3. **Escrita e Comunicação Científica:** diretrizes especializadas de Robert Dugan Jr. e Virginia Polanski (2006) (*Writing for Computer Science*), Silvia Koller e colaboradores (2014) (*Manual de Produção Científica*) e Agma Traina e Caetano Traina Jr. (2009) (*Como Fazer Pesquisa Bibliográfica*).
+1. **Diagnóstico do Perfil e Delimitação Temática:** grande área, subárea, problema e **Pergunta Norteadora** em formato interrogativo;
+2. **Caminhos Metodológicos Propostos:** comparação entre **Caminho A (Principal)** e **Caminho B (Alternativo)**, ambos trazendo descrição, objetivos, **Hipótese Norteadora e *Baseline* Comparativo**, **Delineamento Metodológico e Dados** (sem revisão bibliográfica nem cronograma) e **Riscos e Mitigações**;
+3. **Encaminhamentos Iniciais e Alinhamento com a Orientação:** termos-chave para busca bibliográfica, preparação de dados/ambiente (priorizando bases abertas) e pontos para validar com o orientador humano;
+4. **Cronograma Estimado de Execução por Etapas:** quatro fases neutras desacopladas do método científico (Fundamentação Teórica; Coleta de Dados e Ambiente; Execução e Avaliação; Análise e Redação Final).
 
-### 4.4.2 Processamento de Texto, Fragmentação e Vetorização
+Na sequência, `services/pdf_service.py` (FPDF2) converte o Markdown em PDF aplicando normalização Latin-1/LaTeX, margem de segurança de `3,5 mm` e rotina heurística `corrigir_palavras_quebradas` com *cache* (`@st.cache_data`). A Figura 4.3 apresenta um exemplo real gerado no Ciclo 3 (`P11`, Ciência da Computação — Modelagem Dimensional de Kimball no SIGAA/UFPE), exibindo cabeçalho padronizado, delimitação temática e a seção obrigatória **Hipótese Norteadora e *Baseline* Comparativo** do Caminho A.
 
-O pipeline de dados, documentado nos módulos do diretório `pipeline/`, executa o tratamento das obras de referência através de três fases sequenciais:
+**Figura 4.3 – Recorte Tipográfico de um Documento Estratégico do Ciclo 3 em PDF (FPDF2, Páginas 1 e 2 de `P11`)**
 
-Na primeira fase, os arquivos em formatos PDF e TXT são submetidos à extração textual por meio da biblioteca PyMuPDF, removendo elementos paratextuais repetitivos, como numerações de página descontextualizadas e cabeçalhos tipográficos.
+![Recorte Tipográfico de um Documento Estratégico do Ciclo 3 em PDF — Página 1](../figuras/fig4_3_pdf_ciclo3_p1.png)
 
-Na segunda fase, procede-se à fragmentação semântica (*chunking*) através do algoritmo `RecursiveCharacterTextSplitter`. Os textos foram segmentados em blocos de 1.000 caracteres com sobreposição (*chunk overlap*) de 200 caracteres. A sobreposição garante que princípios metodológicos contínuos não sofram truncamento nas fronteiras dos fragmentos, preservando a coerência das sentenças citacionais.
+![Recorte Tipográfico de um Documento Estratégico do Ciclo 3 em PDF — Página 2](../figuras/fig4_3_pdf_ciclo3_p2.png)
 
-Na terceira fase, cada fragmento textual foi convertido em um vetor denso de 3.072 dimensões utilizando o modelo `models/gemini-embedding-001`, sendo subsequentemente indexado no banco vetorial local persistente ChromaDB. O processo resultou em uma base de 5.839 fragmentos indexados, acompanhados de metadados padronizados contendo a autoria e a obra de origem segundo as normas da ABNT.
+Fonte: Elaborado pelo autor — renderização real via `services/pdf_service.py` de `P11` (2026).
 
-### 4.4.3 Mecanismos Operacionais: Diálogo Livre vs. Consultoria Estrita
+## 4.5 Etapa 3: Diálogo Metodológico Pós-Estratégia com RAG (`DIALOGO_ABERTO`)
 
-O subsistema de RAG atua sob dois delineamentos operacionais com objetivos epistemológicos distintos:
+Após a geração do PDF, a conversa permanece aberta na fase `DIALOGO_ABERTO` (`stream_dialogo_academico`), momento em que o estudante pode esclarecer dúvidas sobre cronograma, riscos, validação ou comparação entre os Caminhos A e B.
 
-No **Diálogo Metodológico Pós-Estratégia** (`stream_dialogo_academico`), o RAG opera com busca por similaridade de cosseno ($k=3$), enriquecendo o contexto do modelo para esclarecer dúvidas procedimentais surgidas após a emissão do plano de pesquisa, como a escolha de métricas em aprendizado de máquina ou cuidados na coleta de amostras.
+### 4.5.1 Base Curada e *Pipeline* de Vetorização
 
-No modo de **Consultoria Metodológica Estrita e Auditoria Textual** (`stream_resposta_rag_estrito`), o agente opera sob temperatura zero ($T=0,0$) e parâmetro de recuperação ampliado ($k=5$ para consultas diretas e $k=8$ para auditorias de documentos submetidos, com suporte a textos de até 80.000 caracteres e parecer estruturado em cinco seções). O prompt impõe diretrizes estritas de fidelidade documental: o parecer deve apoiar-se exclusivamente nos trechos recuperados. Caso a base documental não contenha subsídios suficientes para responder à indagação do pesquisador, o modelo é instruído a declarar explicitamente a insuficiência de dados em vez de inferir suposições. Ao final da resposta, o sistema anexa automaticamente a relação formal das obras e autores consultados.
+O acervo indexado reúne **`21` obras de referência** — predominando manuais gerais de metodologia científica, produção acadêmica e pesquisa bibliográfica, ao lado de referências específicas de Computação —, incluindo Wazlawick (2014), Berndtsson et al. (2008), Gil (2017), Lakatos e Marconi (2017), Prodanov e Freitas (2013), Traina e Traina Jr. (2009), Koller, Couto e Hohendorff (2014), além de guias recentes do acervo indexado sobre uso responsável de IA na pesquisa (*Agentes Inteligentes e Curadoria da Pesquisa Acadêmica*, UERJ/Aplicom, e *Guia Prático: Prompts para Pesquisa Acadêmica com Inteligência Artificial*). A relação completa das `21` obras integrantes do acervo encontra-se registrada em `services/ai_service.py` no repositório público. No `pipeline/`, os textos foram extraídos via **PyMuPDF**, fragmentados pelo algoritmo `RecursiveCharacterTextSplitter` em *chunks* de **`1.000` caracteres** com sobreposição (*chunk overlap*) de **`200` caracteres**, convertidos em vetores densos de **`3.072` dimensões** com `models/gemini-embedding-001` e gravados localmente no **ChromaDB**, totalizando **`5.839` fragmentos indexados**.
 
-## 4.5 Síntese Automatizada e Compilação Tipográfica em PDF
+### 4.5.2 Recuperação Contextual (`k = 3`)
 
-Ao término dos turnos socráticos de ideação, o histórico consolidado é submetido à rotina de geração documental estruturada (`stream_gerar_documento_estrategico`), culminando na formalização do Documento Estratégico de Pesquisa.
+Em cada dúvida enviada no *chat* da fase `DIALOGO_ABERTO` (`stream_dialogo_academico`, que também compartilha `T = 0,8`), o sistema executa busca por similaridade de cosseno no ChromaDB recuperando os **`k = 3`** fragmentos mais relevantes e os injeta no *prompt* junto ao Documento Estratégico da sessão. Diferentemente da entrevista inicial, aqui o modelo fundamenta recomendações diretamente na literatura recuperada sem perder a contextualização ao projeto específico do aluno.
 
-### 4.5.1 Estrutura do Documento Estratégico
+## 4.6 Persistência, Rastreabilidade e Resiliência Operacional
 
-Para assegurar completude científica, o documento sintetizado organiza-se em quatro seções formais:
-1. **Diagnóstico do Perfil e Delimitação Temática:** contextualiza a grande área e o nicho tecnológico selecionado, sintetizando a lacuna investigativa e formalizando a **Pergunta Norteadora** em formato interrogativo direto;
-2. **Caminhos Metodológicos Propostos:** apresenta de forma comparativa duas abordagens de execução:
-   - *Caminho A (Abordagem Principal):* detalha a técnica investigativa primária, especificando objetivos, hipótese norteadora e baseline comparativo, delineamento metodológico e dados (separando o protocolo experimental de tarefas operacionais e revisão bibliográfica, incentivando repositórios abertos caso haja barreiras de acesso) e planos de contingência;
-   - *Caminho B (Abordagem Alternativa):* introduz uma alternativa metodológica ou escopo concorrente, com hipótese, baseline comparativo e protocolo próprios, assegurando que o pesquisador disponha de contingência técnica caso enfrente inviabilidade operacional no plano principal;
-3. **Encaminhamentos Iniciais e Alinhamento com a Orientação:** instrui o estudante sobre termos-chave para o levantamento bibliográfico no cronograma, preparação inicial de dados/ambiente e tópicos prioritários para validação com seu professor orientador humano;
-4. **Cronograma Estimado de Execução por Etapas:** distribui as metas do trabalho em quatro fases universais e neutras (Etapa 1: Fundamentação Teórica; Etapa 2: Coleta de Dados e Ambiente; Etapa 3: Execução Metodológica e Avaliação; Etapa 4: Análise de Resultados e Redação Final).
+No Google Cloud Firestore, o módulo `services/firebase_service.py` organiza os registros na coleção `conversas` (com subcoleção `mensagens`), registrando identificador de sessão, fase (`COLETA`, `GERACAO`, `DIALOGO_ABERTO`), papel (`user`/`assistant`), opção selecionada e conteúdo integral do Documento Estratégico gerado, além da coleção opcional `feedbacks` (`bom`/`ruim` e comentário). Na análise empírica, os identificadores pessoais foram substituídos pelos códigos pseudonimizados `P01–P16`.
 
-### 4.5.2 Motor de Diagramação Tipográfica em PDF
-
-A materialização do Documento Estratégico em um relatório de padrão institucional é viabilizada pelo módulo `services/pdf_service.py`, desenvolvido sobre a biblioteca FPDF. O motor tipográfico implementa rotinas especializadas de conversão:
-1. **Sanitização de Caracteres e Expressões Matemáticas:** normalização de caracteres Unicode para o padrão de codificação Latin-1 e conversão automática de notações matemáticas simples em LaTeX para representação alfanumérica limpa;
-2. **Prevenção de Quebras Indevidas e Caracteres Órfãos:** implementação de uma margem de segurança de 3,5 mm antes do limite físico lateral da página, combinada com algoritmos heurísticos de reconciliação textual (`corrigir_palavras_quebradas`). Essa solução impede que o motor nativo da biblioteca divida termos no final das linhas, garantindo a integridade ortográfica dos vocábulos e eliminando a ocorrência de letras isoladas nas margens do relatório.
-
-## 4.6 Persistência de Dados e Rastreabilidade Científica
-
-Para viabilizar a auditoria empírica do delineamento intra-sujeito da pesquisa, o artefato utiliza o banco de dados orientado a documentos Google Cloud Firestore. As informações são organizadas na coleção principal denominada `conversas`, vinculada a subcoleções de `mensagens`.
-
-A cada turno dialógico, o sistema persiste os metadados de identificação do discente, o identificador da sessão, o carimbo de data/hora do servidor, a fase do atendimento (`COLETA`, `GERACAO`, `DIALOGO_ABERTO` ou `RAG_ESTRITO`), a opção sugerida que foi selecionada pelo aluno e o teor integral do Documento Estratégico gerado. Essa persistência estruturada garante rastreabilidade temporal irrestrita, permitindo correlacionar as preferências dos participantes com os ganhos de maturidade avaliados na pesquisa empírica.
-
-## 4.7 Resiliência Operacional e Considerações Técnicas
-
-A operação contínua do artefato em ambiente computacional compartilhado demandou a incorporação de rotinas de resiliência e controle de falhas. Em `config.py` e `services/ai_service.py`, implementou-se o mapeamento proativo de modelos da família Gemini, assegurando que requisições endereçadas a versões descontinuadas sejam convertidas automaticamente para instâncias ativas (`gemini-3.5-flash-lite`).
-
-Adicionalmente, o sistema incorpora tratamento de erros de exaustão de cota (HTTP 429) e picos de indisponibilidade nos servidores (HTTP 503), utilizando espera progressiva (três tentativas escalonadas), alternância automática para o modelo `gemini-3.8-flash` em caso de sobrecarga persistente, compilação em PDF com cache (`@st.cache_data`) e persistência atômica no Firestore após confirmação da resposta. No âmbito da segurança de credenciais, o software adota carregamento dinâmico e agnóstico, lendo variáveis locais de ambiente (`.env`) durante o desenvolvimento e segredos criptografados (`st.secrets`) quando implantado em nuvem.
-
-## 4.8 Síntese do Capítulo
-
-Neste capítulo, foram apresentados a fundamentação arquitetural, o desenho dos módulos e os algoritmos de implementação que compõem o Orientador Acadêmico Inteligente. A união entre a mediação reflexiva socrática e a ancoragem estrita em 21 manuais de referência em metodologia científica viabiliza um artefato robusto, responsivo e adaptado às necessidades pedagógicas de discentes de cursos de Computação e extensível, em seu módulo de formulação estratégica, a estudantes de outras áreas do conhecimento. Os procedimentos empíricos e a avaliação dos dados resultantes do uso prático desta ferramenta são objeto de análise e discussão detalhada no capítulo seguinte.
+Para estabilidade em nuvem (`config.py` e `services/ai_service.py`), o sistema remapeia automaticamente nomes de modelos descontinuados para `gemini-3.5-flash-lite` (modelo principal), trata falhas `HTTP 429` e `HTTP 503` com **três tentativas de espera progressiva (*retry*)**, alterna automaticamente para **`gemini-3.8-flash` (*fallback*)** sob sobrecarga persistente e executa gravação atômica no banco somente após confirmação da resposta.
 
 ## Referências Bibliográficas Citadas neste Capítulo
 
-BASS, Len; CLEMENTS, Paul; KAZMAN, Rick. **Software Architecture in Practice**. 3. ed. Boston: Addison-Wesley, 2012.
-
-BERNDTSSON, Mikael et al. **Thesis Projects: A Guide for Students in Computer Science and Information Systems**. 2. ed. London: Springer, 2008.
-
-DUGAN JR., Robert F.; POLANSKI, Virginia G. Writing for Computer Science: A Taxonomy of Writing Tasks and General Advice. **Journal of Computing Sciences in Colleges**, v. 21, n. 6, p. 191-203, 2006.
+BERNDTSSON, Mikael et al. **Thesis Projects**: A Guide for Students in Computer Science and Information Systems. 2. ed. London: Springer, 2008.
 
 GIL, Antonio Carlos. **Como Elaborar Projetos de Pesquisa**. 6. ed. São Paulo: Atlas, 2017.
 
-HEVNER, Alan R. et al. Design Science in Information Systems Research. **MIS Quarterly**, v. 28, n. 1, p. 75-105, 2004.
-
-JI, Ziwei et al. Survey of Hallucination in Natural Language Generation. **ACM Computing Surveys**, v. 55, n. 12, p. 1-38, 2023.
-
-KOLLER, Silvia H.; COUTO, Maria Clara P. de; HOHENDORFF, Jean von (Org.). **Manual de Produção Científica**. Porto Alegre: Artmed, 2014.
+KOLLER, Silvia H.; COUTO, Maria Clara P. de; HOHENDORFF, Jean von (org.). **Manual de Produção Científica**. Porto Alegre: Artmed, 2014.
 
 LAKATOS, Eva Maria; MARCONI, Marina de Andrade. **Fundamentos de Metodologia Científica**. 8. ed. São Paulo: Atlas, 2017.
 
-LEWIS, Patrick et al. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. In: **Advances in Neural Information Processing Systems (NeurIPS 2020)**, v. 33, p. 9459-9474, 2020.
+PRODANOV, Cleber Cristiano; FREITAS, Ernani Cesar de. **Metodologia do Trabalho Científico**: Métodos e Técnicas da Pesquisa e do Trabalho Acadêmico. 2. ed. Novo Hamburgo: Feevale, 2013.
 
-PAUL, Richard; ELDER, Linda. **The Thinker's Guide to the Art of Socratic Questioning**. Dillon Beach: Foundation for Critical Thinking, 2006.
+SHI, Freda et al. Large Language Models Can Be Easily Distracted by Irrelevant Context. In: **Proceedings of the 40th International Conference on Machine Learning (ICML 2023)**. PMLR, v. 202, p. 31210-31227, 2023.
 
-PRESSMAN, Roger S.; MAXIM, Bruce R. **Engenharia de Software: Uma Abordagem Profissional**. 8. ed. Porto Alegre: AMGH, 2016.
-
-PRODANOV, Cleber Cristiano; FREITAS, Ernani Cesar de. **Metodologia do Trabalho Científico: Métodos e Técnicas da Pesquisa e do Trabalho Acadêmico**. 2. ed. Novo Hamburgo: Feevale, 2013.
-
-SILVA, Edna Lúcia da; MENEZES, Estera Muszkat. **Metodologia da Pesquisa e Elaboração de Dissertação**. 4. ed. Florianópolis: UFSC, 2005.
-
-SOMMERVILLE, Ian. **Engenharia de Software**. 10. ed. São Paulo: Pearson Education do Brasil, 2019.
-
-TRAINA, Agma J. M.; TRAINA JR., Caetano. Como Fazer Pesquisa Bibliográfica. **Revista SBC Horizontes**, Porto Alegre: Sociedade Brasileira de Computação, 2009.
-
-VAISHNAVI, Vijay K.; KUECHLER, William. **Design Science Research Methods and Patterns: Innovating Information and Communication Technology**. 2. ed. Boca Raton: CRC Press, 2015.
+TRAINA, Agma J. M.; TRAINA JR., Caetano. Como Fazer Pesquisa Bibliográfica. **Revista SBC Horizontes**, Porto Alegre: Sociedade Brasileira de Computação, v. 2, n. 2, p. 30-35, ago. 2009.
 
 WAZLAWICK, Raul Sidnei. **Metodologia de Pesquisa para Ciência da Computação**. 2. ed. Rio de Janeiro: Elsevier / Campus, 2014.
-
-ZHANG, Yue et al. Siren's Song in the AI Ocean: A Survey on Hallucination in Large Language Models. **arXiv preprint arXiv:2309.01219**, 2023.
