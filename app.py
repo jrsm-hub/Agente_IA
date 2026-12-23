@@ -316,7 +316,7 @@ if st.session_state.fase in ["INICIO", "SELECAO_MODO"] and not st.session_state.
             """
             1. **Entrevista Socrática (`COLETA`):** perguntas graduais com 4 alternativas clicáveis ou resposta livre para afunilar seu tema sem sobrecarga cognitiva.
             2. **Documento Estratégico em PDF (`GERACAO`):** consolidação formal da pergunta norteadora, dois caminhos comparativos (com hipótese e *baseline*), riscos e cronograma em etapas.
-            3. **Diálogo Metodológico Pós-Estratégia (`DIALOGO_ABERTO`):** chat opcional apoiado em RAG sobre 21 obras de metodologia científica para esclarecer dúvidas sobre o plano gerado.
+            3. **Diálogo Metodológico Pós-Estratégia (`DIALOGO_ABERTO`):** chat opcional apoiado em RAG sobre 20 obras canônicas (21 arquivos PDF) de metodologia científica para esclarecer dúvidas sobre o plano gerado.
             """
         )
         st.write("")

@@ -108,7 +108,7 @@ TITULOS_OFICIAIS_ABNT = {
 }
 
 def formatar_nome_fonte(fonte_str: str) -> str:
-    """Converte identificadores de arquivos brutos em referências canônicas e autores ABNT das 21 obras de pesquisa."""
+    """Converte identificadores de arquivos brutos em referências canônicas e autores ABNT das 20 obras canônicas (21 arquivos PDF) de pesquisa."""
     if not fonte_str:
         return "Manual de Metodologia Científica"
     nome = os.path.basename(fonte_str).strip()
